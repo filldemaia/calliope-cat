@@ -3,19 +3,25 @@
 <title>Veu · Lector en català</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#163e37">
 <style>
 *{box-sizing:border-box}body{margin:auto;padding:20px 16px 40px;max-width:760px;background:#f6f5ee;color:#163e37;font:16px/1.45 system-ui}header,section,.row,footer{display:flex;align-items:center;gap:10px}header{margin-bottom:26px}header img{border-radius:14px;width:43px}b{font: bold 32px Georgia;letter-spacing:-1px}button,select,input{font:inherit;color:inherit;border:1px solid #d5dad1;border-radius:14px;background:white;padding:11px;min-height:44px;min-width:0}button{cursor:pointer;font-size:14px;font-weight:600}button:hover{filter:brightness(.94)}button:disabled{opacity:.55}#install{margin-left:auto;background:transparent}article{border:1px solid #dedfd5;border-radius:24px;padding:18px;background:white;box-shadow:0 6px 20px #163e3707}section,footer{justify-content:space-between;font-size:13px;color:#50655e}section button,footer button{border:0;background:#eff4ed}textarea{width:100%;height:clamp(195px,31vh,350px);resize:vertical;display:block;margin:14px 0;color:#163e37;border:0;background:transparent;font:21px/1.55 Georgia}textarea::placeholder{color:#75887e}textarea:focus{outline:none}article:focus-within{border-color:#729287}main{background:#163e37;color:white;padding:19px;border-radius:24px;margin-top:14px}label{font-size:13px;flex:1;min-width:0}select,input{display:block;width:100%;margin-top:5px;color:#163e37;font-size:16px}select{padding:10px 6px}label+label{flex:0 0 85px}#play{flex:1;background:#d7fa92;color:#163e37;border:0;font-size:17px}main button{background:#28564d;border:0;min-height:52px}progress{width:100%;height:7px;accent-color:#d7fa92;display:block;margin:16px 0}p,summary{font-size:14px}summary{cursor:pointer}#status{color:#e1eee9;margin-bottom:0}small{display:block;text-align:center;margin-top:18px;color:#567268}a{color:inherit}#save{display:block;margin-top:10px}#save[hidden]{display:none}#api{padding-top:12px}#api input{margin-bottom:9px}#help{background:#e5ecdf;border-radius:12px;padding:12px}audio{width:100%}button:focus-visible,select:focus-visible{outline:3px solid orange}
-</style>
+[hidden]{display:none!important}#reader .row{justify-content:space-between;font-size:14px}#copy{background:#d7fa92;color:#163e37}#share,#pick{margin-top:10px}#load{margin-bottom:10px}#status:empty{display:none}label:has(#speed:disabled){display:none}</style>
 <header><img alt="" src="512.png"><b>Veu</b><button id="install">↓ Instal·la</button></header>
 <p id="help" hidden>Obre la web amb Chrome i toca ⋮ → Afegeix a la pantalla d’inici → Instal·la. Cal obrir-la des d’una adreça HTTPS.</p>
 <article><section><strong>El teu text</strong><button id="paste">Enganxa</button></section>
 <textarea aria-label="Text per llegir" id="txt" placeholder="Què vols escoltar avui?&#10;Enganxa aquí un text en català…" spellcheck="false"></textarea>
 <footer><span id="count"></span><button id="file">Obre TXT</button><button id="clear">Neteja</button><input id="upload" type="file" accept=".txt,text/plain" hidden style="display:none"></footer></article>
-<main><div class="row"><label>Veu<select id="voice"><option value="device">Dispositiu · català</option><option value="neus">Neus Blanc · API</option><option value="other">Altra veu · API</option></select></label>
+<main><div class="row"><label>Veu<select id="voice"><option value="reader">ElevenReader</option><option value="account">ElevenLabs · compte</option><option value="neus">Neus Blanc · API</option><option value="other">Altra veu · ID</option><option value="device">Dispositiu · català</option></select></label>
 <label>Ritme<select id="speed"><option value=".85">0,85×</option><option value="1" selected>1×</option><option value="1.15">1,15×</option><option value="1.3">1,3×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></label></div>
-<div hidden id="api"><p>ElevenLabs rebrà el text i consumirà crèdits. Les veus de la biblioteca requereixen un pla de pagament. La clau només es manté en aquesta pestanya. Fes servir una clau restringida a síntesi de veu.</p>
+<div id="reader"><p>10 hores gratuïtes al mes amb ElevenReader. Copia el text, obre el lector i enganxa-l’hi. Tria la veu i el ritme allà.</p>
+<div class="row"><button id="copy">1. Copia el text</button><a href="https://elevenreader.io/text-reader-app" rel="noopener noreferrer" target="_blank">2. Obre ElevenReader ↗</a></div>
+<button id="share" hidden>Comparteix el text…</button></div>
+<div hidden id="api"><p>ElevenLabs rebrà el text i consumirà crèdits. Les veus de la biblioteca requereixen un pla de pagament. La clau només es manté en aquesta pestanya. Per carregar la llista, habilita la lectura de veus i la síntesi de veu a la clau. Per a la Neus o un ID, només cal síntesi de veu.</p>
 <label id="custom" hidden>Identificador de veu<input id="vid" autocomplete="off"></label>
-<label>Clau d’ElevenLabs<input type="password" id="key" autocomplete="off"></label></div>
-<progress id="bar" value="0" max="1" aria-label="Progrés de lectura"></progress>
-<div class="row"><button id="play">▶︎ Escolta</button><button id="stop">■ Atura</button></div>
+<label>Clau d’ElevenLabs<input type="password" id="key" autocomplete="off"></label>
+<div id="account" hidden><button id="load">Carrega les meves veus</button>
+<label>Veu del compte<select id="pick"><option value="">Tria una veu</option></select></label>
+<p>Les veus amb l’etiqueta «ca» surten primer. L’accent i l’accés depenen de la veu i del pla.</p></div></div>
+<div id="controls"><progress id="bar" value="0" max="1" aria-label="Progrés de lectura"></progress>
+<div class="row"><button id="play">▶︎ Escolta</button><button id="stop">■ Atura</button></div></div>
 <p role="status" id="status"></p><a id="save" download="veu.mp3" hidden>Descarrega l’MP3</a></main>
-<small>Veu 1.0 · Lector en català</small>
+<small>Veu 1.1 · Lector en català</small>
 <script src="app.js"></script></html>

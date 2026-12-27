@@ -2,16 +2,16 @@
 const $=id=>document.getElementById(id), txt=$('txt'), voice=$('voice'),speed=$('speed'), play=$('play'),bar=$('bar'),save=$('save'),synth=window.speechSynthesis;
 const say=s=>$('status').textContent=s;
 let token=0,controller,audio,utter,state='idle',voices=[],promptInstall,clips=[],signature='';
-const api=()=>['neus','other'].includes(voice.value);
+const api=()=>['neus','other','account'].includes(voice.value);
 function refresh(){
  const before=voice.value;
  voices=(synth?.getVoices()||[]).filter(v=>/^ca([-_]|$)/i.test(v.lang));
  voice.querySelectorAll('.local').forEach(o=>o.remove());
  for(const [i,v] of voices.entries()){
- const o=new Option(v.name+(v.localService?'':' · en línia'),String(i));o.className='local';voice.add(o,voice.querySelector('[value=neus]'));
+ const o=new Option(v.name+(v.localService?'':' · en línia'),String(i));o.className='local';voice.add(o,null);
  }
  voice.value=[...voice.options].some(o=>o.value===before)?before:'device';
- if(state==='idle'&&!api())say(voices.length?'Veu del dispositiu · sense crèdits':'No es detecta cap veu catalana. Instal·la el català al motor de veu d’Android i torna a obrir la web.');
+ if(state==='idle'&&!api()&&before!=='reader')say(voices.length?'Veu del dispositiu · sense crèdits':'No es detecta cap veu catalana. Instal·la el català al motor de veu d’Android i torna a obrir la web.');
 }
 function mode(s){state=s;play.disabled=s==='loading';play.textContent=({idle:'▶︎ Escolta',playing:'Ⅱ Pausa',paused:'▶ Continua',loading:'Generant…'})[s]}
 function halt(message='Lectura aturada'){
@@ -23,7 +23,7 @@ function discard(){
  save.removeAttribute('href');save.hidden=true;clips=[];signature='';
 }
 function update(){
- halt('A punt per llegir');discard();bar.value=0;
+ halt(voice.value==='reader'?'':'A punt per llegir');discard();bar.value=0;
  $('count').textContent=txt.value.length.toLocaleString('ca')+' caràcters';
 }
 function split(text,limit){
@@ -50,7 +50,8 @@ function device(id,parts,i=0){
  say('Fragment '+(i+1)+' de '+parts.length);mode('playing');synth.speak(u);
 }
 async function cloud(id,text){
- const vid=voice.value==='neus'?'WDbZGJe5xYJHI4UYxghP':$('vid').value.trim();
+ const vid=voice.value==='account'?$('pick').value:voice.value==='neus'?'WDbZGJe5xYJHI4UYxghP':$('vid').value.trim();
+ if(!vid && voice.value==='account')return say('Carrega les veus i tria’n una.');
  if(!/^[a-zA-Z0-9_-]{8,100}$/.test(vid))return say('Comprova l’identificador de veu.');
  const sig=JSON.stringify([vid,text]);if(signature!==sig){discard();signature=sig}
  const parts=split(text,4500);
@@ -86,7 +87,12 @@ play.onclick=()=>{
 };
 $('stop').onclick=()=>halt();
 speed.onchange=()=>{if(audio)audio.playbackRate=Number(speed.value);else if(utter)say('El nou ritme s’aplicarà al fragment següent.')};
-voice.onchange=()=>{update();$('api').hidden=!api();$('custom').hidden=voice.value!=='other';if(!api()){$('key').value='';refresh()}else say('ElevenLabs · requereix crèdits')};
+voice.onchange=()=>{update();
+ const reader=voice.value==='reader';
+ $('reader').hidden=!reader;$('controls').hidden=reader;speed.disabled=reader;
+ $('account').hidden=voice.value!=='account';
+ if(!api())resetList();
+ $('api').hidden=!api();$('custom').hidden=voice.value!=='other';if(!api()){$('key').value='';refresh()}else say('ElevenLabs · requereix crèdits')};
 $('vid').oninput=txt.oninput=update;
 $('paste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t)throw Error();txt.setRangeText(t,txt.selectionStart,txt.selectionEnd,'end');update()}catch{txt.focus();say('Mantén premut el camp de text i tria Enganxa.')}};
 $('file').onclick=()=>$('upload').click();
@@ -97,4 +103,43 @@ $('install').onclick=async()=>{if(promptInstall){await promptInstall.prompt();pr
 if(matchMedia('(display-mode: standalone)').matches)$('install').hidden=true;
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>$('help').hidden=false);
 if(synth)synth.onvoiceschanged=refresh;
-update();refresh();
+let listToken=0;
+function resetList(){
+ listToken++;$('pick').replaceChildren(new Option('Tria una veu',''));$('load').disabled=false;
+}
+$('key').oninput=()=>{resetList();update()};
+$('pick').onchange=update;
+$('load').onclick=async()=>{
+ const key=$('key').value.trim();if(!key)return say('Introdueix la clau d’ElevenLabs.');
+ resetList();update();const id=listToken;
+ $('load').disabled=true;say('Carregant les veus…');
+ try{
+  let next='',all=[];const seen=new Set();
+  do{
+   const url=new URL('https://api.elevenlabs.io/v2/voices');url.searchParams.set('page_size','100');
+   if(next)url.searchParams.set('next_page_token',next);
+   const r=await fetch(url,{headers:{'xi-api-key':key},cache:'no-store',redirect:'error'});
+   if(!r.ok)throw Error();
+   const data=await r.json();if(id!==listToken)return;
+   all.push(...data.voices);next=data.has_more?data.next_page_token:'';
+   if(seen.has(next))break;
+   seen.add(next);
+  }while(next);
+  const ca=v=>/^(ca|catalan|català)(-|$)/i.test(v.labels?.language||'')||!!v.verified_languages?.some(l=>l.language==='ca');
+  all.sort((a,b)=>Number(ca(b))-Number(ca(a))||a.name.localeCompare(b.name,'ca'));
+  for(const v of all)$('pick').add(new Option((ca(v)?'ca · ':'')+v.name,v.voice_id));
+  say(all.length?all.length+' veus del compte. Tria’n una.':'No hi ha veus al compte.');
+ }catch{if(id===listToken)say('No he pogut carregar les veus. Comprova la connexió i el permís de lectura de veus de la clau.')}
+ finally{if(id===listToken)$('load').disabled=false}
+};
+$('copy').onclick=async()=>{
+ if(!txt.value.trim()){txt.focus();return say('Enganxa o escriu el text primer.')}
+ try{await navigator.clipboard.writeText(txt.value);say('Text copiat. Obre ElevenReader i enganxa’l al lector.')}
+ catch{txt.focus();txt.select();say('Text seleccionat. Toca Copia al menú del mòbil.')}
+};
+$('share').hidden=!navigator.share;
+$('share').onclick=async()=>{
+ if(!txt.value.trim())return say('Escriu un text primer.');
+ try{await navigator.share({text:txt.value})}catch(e){if(e.name!=='AbortError')say('Prova de copiar el text.')}
+};
+voice.value='reader';voice.onchange();
