@@ -1,0 +1,16 @@
+# Veu 1.0.0
+
+Lector de textos en català per a mòbil. Obre un TXT o enganxa text, selecciona una veu i prem Escolta. La velocitat de la veu del dispositiu canvia al fragment següent. Android pot interrompre la lectura en segon pla o limitar la pausa segons el motor.
+
+## Instal·lació
+
+Publica el contingut de la release a Cloudflare Pages amb Direct Upload. En un projecte connectat a Git usa la carpeta arrel com a directori de sortida i cap ordre de compilació. A Chrome per a Android obre l’adreça HTTPS i toca Instal·la. En local executa python3 -m http.server 8000 i obre http://localhost:8000.
+
+## Veus i privacitat
+
+La interfície es desa per obrir-la sense connexió. La lectura gratuïta necessita una veu catalana disponible al navegador. Només les veus locals funcionen sense xarxa. El motor de veu pot enviar text al seu proveïdor.
+
+Neus Blanc fa servir l’identificador WDbZGJe5xYJHI4UYxghP amb Eleven v4. L’accés depèn del compte i de la disponibilitat de la veu. La biblioteca requereix un pla de pagament. Si cal, afegeix la veu al teu compte d’ElevenLabs abans d’utilitzar-la. L’opció Altra veu admet altres identificadors compatibles amb el català.
+
+La pàgina és pública si la publiques a Pages. Utilitza la teva pròpia còpia de confiança. La clau de cada usuari només s’introdueix al seu navegador. Restringeix-la a síntesi de veu i fixa un límit de despesa. No la pugis mai al repositori. L’aplicació envia text i clau directament a ElevenLabs quan confirmes la generació. Aturar-la no anul·la els càrrecs de peticions ja enviades. Descarrega l’MP3 abans de canviar de text, de veu o de tancar la pestanya.
+
