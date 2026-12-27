@@ -1,6 +1,8 @@
-# Veu 1.1.0
+# Veu 1.2.0
 
-Per defecte pots copiar el text i obrir ElevenReader, on cal enganxar-lo i triar la veu. També pots compartir-lo amb una aplicació compatible. Per escoltar des de Veu, tria ElevenLabs · compte, introdueix una clau amb permisos de lectura de veus i síntesi, carrega la llista i tria una veu. La llista no garanteix accés a totes les veus.
+Per defecte la Neus llegeix fragments de fins a 320 caràcters. Obre Configuració d’ElevenLabs i introdueix una clau restringida a síntesi per a aquesta pestanya. Quan la quota no arriba per a un fragment, el dispositiu el llegeix en català i el següent torna a intentar la Neus. Una clau incorrecta o un pla incompatible aturen la lectura. L’MP3 complet només està disponible quan tots els fragments són de la Neus.
+
+Amb ElevenReader pots copiar el text i obrir ElevenReader, on cal enganxar-lo i triar la veu. També pots compartir-lo amb una aplicació compatible. Per escoltar des de Veu, tria ElevenLabs · compte, introdueix una clau amb permisos de lectura de veus i síntesi, carrega la llista i tria una veu. La llista no garanteix accés a totes les veus.
 
 Lector de textos en català per a mòbil. Obre un TXT o enganxa text, selecciona una veu i prem Escolta. La velocitat de la veu del dispositiu canvia al fragment següent. Android pot interrompre la lectura en segon pla o limitar la pausa segons el motor.
 

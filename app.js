@@ -15,15 +15,15 @@ function refresh(){
 }
 function mode(s){state=s;play.disabled=s==='loading';play.textContent=({idle:'▶︎ Escolta',playing:'Ⅱ Pausa',paused:'▶ Continua',loading:'Generant…'})[s]}
 function halt(message='Lectura aturada'){
- token++; controller?.abort(); audio?.pause();audio=null;
+ pending=null;releaseAudio();token++; controller?.abort(); audio?.pause();audio=null;
  if(utter)synth.cancel();utter=null;mode('idle');say(message);
 }
 function discard(){
  if(save.hasAttribute('href'))URL.revokeObjectURL(save.href);
- save.removeAttribute('href');save.hidden=true;clips=[];signature='';
+ save.removeAttribute('href');save.hidden=true;cursor=0;autoParts=[];fallbackNote='';clips=[];signature='';
 }
 function update(){
- halt(voice.value==='reader'?'':'A punt per llegir');discard();bar.value=0;
+ halt(voice.value==='neus'?notice():voice.value==='reader'?'':'A punt per llegir');discard();bar.value=0;
  $('count').textContent=txt.value.length.toLocaleString('ca')+' caràcters';
 }
 function split(text,limit){
@@ -49,8 +49,87 @@ function device(id,parts,i=0){
  u.onboundary=e=>{if(id===token)bar.value=(i+e.charIndex/parts[i].length)/parts.length};
  say('Fragment '+(i+1)+' de '+parts.length);mode('playing');synth.speak(u);
 }
+// Cada fragment correspon a una sola posició. Un MP3 rebut es reutilitza
+// mentre no canviï el text, la clau o la veu.
+let objectURL, fallbackNote='';
+function releaseAudio(){
+ if(objectURL)URL.revokeObjectURL(objectURL);
+ objectURL=null;
+}
+function notice(){
+ return $('key').value.trim()?'Neus Blanc · canvi automàtic per manca de crèdits':'Falta la clau d’ElevenLabs. Obre Configuració per activar la Neus.';
+}
+function showSave(){
+ if(voice.value==='neus'&&clips.length&&!clips.includes(undefined)&&clips.filter(Boolean).length===autoParts.length&&!save.hasAttribute('href')){
+  save.href=URL.createObjectURL(new Blob(clips,{type:'audio/mpeg'}));save.hidden=false;
+ }
+}
+let autoParts=[],cursor=0,pending=null;
+function autoLocal(id,i,note){
+ if(id!==token)return;
+ if(!voices.length)return halt(note+' No hi ha cap veu catalana al dispositiu.');
+ const parts=split(autoParts[i],170);
+ let j=0;
+ function step(){
+  if(id!==token)return;
+  if(j===parts.length){utter=null;return advance(id,i+1)}
+  const u=utter=new SpeechSynthesisUtterance(parts[j]);
+  u.voice=voices.find(v=>v.localService)||voices[0];u.lang=u.voice.lang;u.rate=Number(speed.value);
+  u.onend=()=>{if(id===token){j++;utter=null;if(state==='paused')pending=step;else step()}};
+  u.onerror=()=>{if(id===token)halt('La veu catalana del dispositiu no ha pogut continuar.')};
+  bar.value=(i+j/parts.length)/autoParts.length;
+  mode('playing');say(note+' · Dispositiu · '+(i+1)+'/'+autoParts.length);synth.speak(u);
+ }
+ step();
+}
+async function advance(id,i){
+ if(id!==token)return;
+ releaseAudio();audio=null;cursor=i;bar.value=i/autoParts.length;
+ if(i===autoParts.length){
+  showSave();cursor=0;return halt('Lectura acabada'+(save.hidden?' · La propera lectura tornarà a provar la Neus.':' · Pots repetir-la sense gastar crèdits.'));
+ }
+ if(!clips[i]){
+  mode('loading');say('Neus Blanc · '+(i+1)+'/'+autoParts.length);
+  controller=new AbortController();
+  try{
+   const r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/WDbZGJe5xYJHI4UYxghP?output_format=mp3_44100_128',{
+    method:'POST',redirect:'error',cache:'no-store',signal:controller.signal,
+    headers:{'xi-api-key':$('key').value.trim(),'Content-Type':'application/json'},
+    body:JSON.stringify({text:autoParts[i],model_id:'eleven_v4',language_code:'ca'})
+   });
+   if(id!==token)return;
+   if(!r.ok){
+    const err=await r.json().catch(()=>({}));if(id!==token)return;
+    const code=err.detail?.status||err.detail?.code||err.code;
+    if(['quota_exceeded','insufficient_credits','insufficient_quota','credit_limit_exceeded'].includes(code)){
+     fallbackNote='Crèdits insuficients';return autoLocal(id,i,fallbackNote);
+    }
+    const reason=code==='invalid_api_key'?'Clau no vàlida.':r.status===429?'Massa peticions. Espera un moment.':r.status===404?'No es troba la Neus. Afegeix-la a la biblioteca.':[401,403].includes(r.status)?'Accés denegat. Comprova la clau i el pla de pagament.':'Error d’ElevenLabs ('+r.status+').';
+    return halt(reason+' Prem Escolta per reprendre.');
+   }
+   const data=await r.blob();if(id!==token)return;
+   if(!data.size||data.type.includes('json'))return halt('Resposta sense àudio.');
+   clips[i]=data;
+  }catch{if(id===token)halt('No s’ha pogut connectar a ElevenLabs. Prem Escolta per reprendre.');return}
+ }
+ if(id!==token)return;
+ showSave();
+ const a=audio=new Audio();objectURL=URL.createObjectURL(clips[i]);a.src=objectURL;a.playbackRate=Number(speed.value);
+ a.ontimeupdate=()=>{if(id===token&&a.duration)bar.value=(i+a.currentTime/a.duration)/autoParts.length};
+ a.onended=()=>{if(id===token)advance(id,i+1)};
+ mode('playing');say((fallbackNote?'Torna la Neus':'Neus Blanc')+' · '+(i+1)+'/'+autoParts.length);fallbackNote='';
+ a.play().catch(()=>{if(id===token)halt('Toca Escolta per reproduir el fragment generat.')});
+}
+function startAuto(text){
+ if(!$('key').value.trim()){$('settings').open=true;$('key').focus();return say(notice())}
+ autoParts=split(text,320);
+ const size=autoParts.reduce((n,t,i)=>n+(i>=cursor&&!clips[i]?t.length:0),0);
+ if(size&&!confirm('Envia fins a '+size+' caràcters a ElevenLabs? Es gastaran crèdits. Si tens facturació per excés, pot tenir un cost addicional.'))return;
+ advance(++token,cursor);
+}
+
 async function cloud(id,text){
- const vid=voice.value==='account'?$('pick').value:voice.value==='neus'?'WDbZGJe5xYJHI4UYxghP':$('vid').value.trim();
+ const vid=voice.value==='account'?$('pick').value:$('vid').value.trim();
  if(!vid && voice.value==='account')return say('Carrega les veus i tria’n una.');
  if(!/^[a-zA-Z0-9_-]{8,100}$/.test(vid))return say('Comprova l’identificador de veu.');
  const sig=JSON.stringify([vid,text]);if(signature!==sig){discard();signature=sig}
@@ -79,20 +158,21 @@ async function cloud(id,text){
 }
 play.onclick=()=>{
  if(state==='playing'){if(audio)audio.pause();else synth.pause();mode('paused');say('En pausa');return}
- if(state==='paused'){if(audio)audio.play().catch(()=>halt());else synth.resume();mode('playing');say('En reproducció');return}
+ if(state==='paused'){if(pending){const f=pending;pending=null;mode('playing');return f()}if(audio)audio.play().catch(()=>halt());else synth.resume();mode('playing');say('En reproducció');return}
  const text=txt.value.trim();if(!text){txt.focus();return say('Primer escriu o enganxa un text.')}
+ if(voice.value==='neus')return startAuto(text);
  if(api())return cloud(++token,text);
  if(!voices.length)return refresh();
  device(++token,split(text,180));
 };
-$('stop').onclick=()=>halt();
+$('stop').onclick=()=>{cursor=0;bar.value=0;halt()};
 speed.onchange=()=>{if(audio)audio.playbackRate=Number(speed.value);else if(utter)say('El nou ritme s’aplicarà al fragment següent.')};
 voice.onchange=()=>{update();
- const reader=voice.value==='reader';
+ const reader=voice.value==='reader';$('autoInfo').hidden=voice.value!=='neus';$('settings').open=api()&&voice.value!=='neus';
  $('reader').hidden=!reader;$('controls').hidden=reader;speed.disabled=reader;
  $('account').hidden=voice.value!=='account';
  if(!api())resetList();
- $('api').hidden=!api();$('custom').hidden=voice.value!=='other';if(!api()){$('key').value='';refresh()}else say('ElevenLabs · requereix crèdits')};
+ $('api').hidden=!api();$('custom').hidden=voice.value!=='other';if(!api()){$('key').value='';refresh()}else say(voice.value==='neus'?notice():'ElevenLabs · requereix crèdits')};
 $('vid').oninput=txt.oninput=update;
 $('paste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t)throw Error();txt.setRangeText(t,txt.selectionStart,txt.selectionEnd,'end');update()}catch{txt.focus();say('Mantén premut el camp de text i tria Enganxa.')}};
 $('file').onclick=()=>$('upload').click();
@@ -142,4 +222,5 @@ $('share').onclick=async()=>{
  if(!txt.value.trim())return say('Escriu un text primer.');
  try{await navigator.share({text:txt.value})}catch(e){if(e.name!=='AbortError')say('Prova de copiar el text.')}
 };
-voice.value='reader';voice.onchange();
+$('ready').onclick=()=>{$('settings').open=false;say(voice.value==='neus'?notice():'Configuració de la pestanya actual')};
+voice.value='neus';voice.onchange();
