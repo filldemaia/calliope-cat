@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id), txt=$('txt'), prefs=$('prefs'), synth=window.speechSynthesis;
-let offset=0;let state='idle', run=0, player=null, request, parts=[], index=0, clips=[], localOnly=false, install, note='';
+let offset=0;let state='idle', run=0, player=null, request, parts=[], index=0, clips=[], voices=[], localOnly=false, install, note='';
 const say=s=>$('status').textContent=s;
 function mode(next){
  state=next;
@@ -15,7 +15,7 @@ function stop(message=''){
  synth?.cancel();mode('idle');index=0;offset=0;say(message);
 }
 function reset(){
- stop();parts=[];clips.forEach(url=>URL.revokeObjectURL(url));clips=[];
+ stop();parts=[];clips.forEach(url=>URL.revokeObjectURL(url));clips=[];voices=[];
  const a=$('save');if(a.hasAttribute('href'))URL.revokeObjectURL(a.href);
  a.removeAttribute('href');a.hidden=true;
  $('clear').hidden=!txt.value;
@@ -72,6 +72,7 @@ async function read(id){
    }
    const data=await r.blob();if(id!==run)return;
    if(!data.size||data.type.includes('json'))throw Error();
+   voices[index]=r.headers.get('X-Voice')==='talia'?'Talia':'Neus Blanc';
    clips[index]=URL.createObjectURL(data);
    if(parts.every((_,i)=>clips[i])&&$('save').hidden){
     const tracks=await Promise.all(clips.map(url=>fetch(url).then(r=>r.blob())));
@@ -83,7 +84,7 @@ async function read(id){
  const a=player=new Audio(clips[index]);a.playbackRate=Number($('speed').value);
  a.onended=()=>{if(id===run)next(id)};
  a.ontimeupdate=()=>{if(id===run&&a.duration)progress(a.currentTime/a.duration)};
- mode('playing');say('Neus Blanc');
+ mode('playing');say(voices[index]);
  a.play().catch(()=>{if(id===run)stop('Toca Escolta per reproduir l’àudio.')});
 }
 $('play').onclick=()=>{
@@ -115,23 +116,41 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();install=e;$
 $('install').onclick=async()=>{prefs.close();await install.prompt();$('install').hidden=true};
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
 
+
 let paired=false;
-async function checkDevice(){
- try{
-  const link=location.hash==='#vincula';
-  const response=await fetch('/api/device',{method:link?'POST':'GET',cache:'no-store',redirect:'error'});
-  const info=await response.json();
-  paired=info.enabled===true;
-  if(link){
-   if(!info.id)throw Error();
-   say(paired?'Neus Blanc activada':'Identificador del dispositiu · '+info.id);
-  }
-  if(paired){
-   const msg=document.createElement('small');
-   msg.textContent='En prémer Escolta, ElevenLabs rep el text i consumeix crèdits.';
-   $('status').after(msg);
-  }
- }catch{if(location.hash==='#vincula')say('No s’ha pogut vincular el dispositiu.')}
+function showReader(logged=false,available=false){
+ paired=logged&&available;
+ $('login').hidden=true;$('reader').hidden=$('more').hidden=false;
+ $('account').textContent=logged?'Tanca la sessió':'Inicia la sessió';
+ $('account').dataset.logged=logged?'1':'0';
+ $('notice').hidden=!paired;
+ if(logged&&!paired)say('Veu del dispositiu · ElevenLabs no disponible');
 }
-checkDevice();
-window.addEventListener('hashchange',()=>location.reload());
+function showLogin(){
+ paired=false;$('reader').hidden=$('more').hidden=true;$('login').hidden=false;
+ $('error').textContent='';$('pass').value='';
+}
+async function account(path,data){
+ const r=await fetch('/api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});
+ if(!r.ok)throw Error(String(r.status));
+ return r.json();
+}
+$('login').onsubmit=async e=>{
+ e.preventDefault();$('enter').disabled=$('guest').disabled=true;
+ try{
+  const a=await account('login',{user:$('user').value.trim(),password:$('pass').value});
+  $('pass').value='';showReader(a.logged,a.available);
+ }catch(e){$('error').textContent=e.message==='401'?'Usuari o contrasenya incorrectes.':'Accés temporalment no disponible.'}
+ finally{$('enter').disabled=$('guest').disabled=false}
+};
+$('guest').onclick=()=>{$('pass').value='';showReader()};
+$('account').onclick=async()=>{
+ prefs.close();stop();
+ if($('account').dataset.logged==='1'){
+  try{await account('logout',{})}catch{return say('Cal connexió per tancar la sessió.')}
+  txt.value='';reset();
+ }
+ showLogin();
+};
+$('more').hidden=true;
+account('session').then(a=>a.logged?showReader(true,a.available):showLogin()).catch(()=>showReader());

@@ -1,9 +1,12 @@
-# Cal·líope 1.5.0
+# Cal·líope 1.6.0
 
-Obre https://calliope-cat.pages.dev/ i toca Enganxa i Escolta. Els tres punts permeten ajustar el ritme, obrir TXT i instal·lar el lector. Per defecte s’utilitza la veu catalana del dispositiu.
+Obre https://calliope-cat.pages.dev/ i inicia la sessió personal o continua amb la veu catalana del dispositiu. Enganxa un text i prem Escolta. Els tres punts permeten ajustar el ritme, obrir TXT i tancar la sessió.
 
-## Neus Blanc per a un dispositiu personal
+## Desplegament personal
 
-Publica els set fitxers del lector i _worker.js a l’arrel de Cloudflare Pages. Obre https://calliope-cat.pages.dev/#vincula al navegador on faràs servir el lector. Configura DEVICE_ID amb l’identificador mostrat i ELEVENLABS_API_KEY com a secret de producció restringit a síntesi amb límit de crèdits. Torna a desplegar i recarrega el lector. No publiquis cap clau al repositori. Si esborres les galetes hauràs de tornar a vincular el dispositiu.
+Publica el contingut del ZIP a Cloudflare Pages, amb _worker.js a l’arrel. Configura dos secrets de producció i torna a desplegar. No incloguis secrets al codi ni al ZIP.
 
-En prémer Escolta al dispositiu autoritzat, Cloudflare transmet el text per fragments a ElevenLabs. Cal accés a la veu i crèdits disponibles. Si s’esgoten, el dispositiu llegeix el fragment i torna a provar la Neus al següent. Es pot descarregar l’MP3 si la Neus ha llegit tot el text.
+- OWNER_PASSWORD és una contrasenya única, aleatòria, de 16 a 256 caràcters per a l’usuari filldemaia. Canviar-la invalida totes les sessions. La galeta HttpOnly dura 30 dies.
+- ELEVENLABS_API_KEY ha de tenir només permís de síntesi i un límit de crèdits.
+
+En prémer Escolta amb la sessió activa i el servei configurat, Cloudflare transmet el text per fragments a ElevenLabs. La Neus requereix accés a la biblioteca per API. Si el pla no ho permet, el lector prova Talia i després la veu del dispositiu. Si falten crèdits, llegeix localment i torna a provar la Neus al fragment següent. Només s’ofereix l’MP3 si tots els fragments són d’ElevenLabs.
