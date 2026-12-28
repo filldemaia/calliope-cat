@@ -1,4 +1,4 @@
-# Cal·líope 1.6.0
+# Cal·líope 1.6.1
 
 Obre https://calliope-cat.pages.dev/ i inicia la sessió personal o continua amb la veu catalana del dispositiu. Enganxa un text i prem Escolta. Els tres punts permeten ajustar el ritme, obrir TXT i tancar la sessió.
 

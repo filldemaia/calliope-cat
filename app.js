@@ -135,15 +135,21 @@ async function account(path,data){
  if(!r.ok)throw Error(String(r.status));
  return r.json();
 }
+function conceal(hide=true){
+ $('pass').type=hide?'password':'text';
+ $('reveal').textContent=hide?'Mostra la contrasenya':'Amaga la contrasenya';
+ $('reveal').setAttribute('aria-pressed',String(!hide));
+}
+$('reveal').onclick=()=>conceal($('pass').type==='text');
 $('login').onsubmit=async e=>{
- e.preventDefault();$('enter').disabled=$('guest').disabled=true;
+ e.preventDefault();conceal();$('enter').disabled=$('guest').disabled=true;
  try{
-  const a=await account('login',{user:$('user').value.trim(),password:$('pass').value});
+  const a=await account('login',{user:'filldemaia',password:$('pass').value});
   $('pass').value='';showReader(a.logged,a.available);
- }catch(e){$('error').textContent=e.message==='401'?'Usuari o contrasenya incorrectes.':'Accés temporalment no disponible.'}
+ }catch(e){$('error').textContent=e.message==='401'?'La contrasenya no coincideix amb la desada.':'Accés temporalment no disponible.'}
  finally{$('enter').disabled=$('guest').disabled=false}
 };
-$('guest').onclick=()=>{$('pass').value='';showReader()};
+$('guest').onclick=()=>{conceal();$('pass').value='';showReader()};
 $('account').onclick=async()=>{
  prefs.close();stop();
  if($('account').dataset.logged==='1'){
