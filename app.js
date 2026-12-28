@@ -71,7 +71,7 @@ async function read(id){
     return local(id);
    }
    const data=await r.blob();if(id!==run)return;
-   if(!data.size||data.type.includes('json'))throw Error();
+   if(!data.size||!data.type.startsWith('audio/'))throw Error();
    voices[index]=r.headers.get('X-Voice')==='talia'?'Talia':'Neus Blanc';
    clips[index]=URL.createObjectURL(data);
    if(parts.every((_,i)=>clips[i])&&$('save').hidden){
@@ -98,7 +98,7 @@ $('play').onclick=()=>{
  }
  if(!txt.value.trim()){txt.focus();return say('Enganxa o escriu un text.')}
  if(!parts.length)parts=split(txt.value);
- localOnly=!paired;note='';read(++run);
+ localOnly=false;note='';read(++run);
 };
 $('stop').onclick=()=>stop();
 txt.oninput=reset;
@@ -117,46 +117,3 @@ $('install').onclick=async()=>{prefs.close();await install.prompt();$('install')
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
 
 
-let paired=false;
-function showReader(logged=false,available=false){
- paired=logged&&available;
- $('login').hidden=true;$('reader').hidden=$('more').hidden=false;
- $('account').textContent=logged?'Tanca la sessió':'Inicia la sessió';
- $('account').dataset.logged=logged?'1':'0';
- $('notice').hidden=!paired;
- if(logged&&!paired)say('Veu del dispositiu · ElevenLabs no disponible');
-}
-function showLogin(){
- paired=false;$('reader').hidden=$('more').hidden=true;$('login').hidden=false;
- $('error').textContent='';$('pass').value='';
-}
-async function account(path,data){
- const r=await fetch('/api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});
- if(!r.ok)throw Error(String(r.status));
- return r.json();
-}
-function conceal(hide=true){
- $('pass').type=hide?'password':'text';
- $('reveal').textContent=hide?'Mostra la contrasenya':'Amaga la contrasenya';
- $('reveal').setAttribute('aria-pressed',String(!hide));
-}
-$('reveal').onclick=()=>conceal($('pass').type==='text');
-$('login').onsubmit=async e=>{
- e.preventDefault();conceal();$('enter').disabled=$('guest').disabled=true;
- try{
-  const a=await account('login',{user:'filldemaia',password:$('pass').value});
-  $('pass').value='';showReader(a.logged,a.available);
- }catch(e){$('error').textContent=e.message==='401'?'La contrasenya no coincideix amb la desada.':'Accés temporalment no disponible.'}
- finally{$('enter').disabled=$('guest').disabled=false}
-};
-$('guest').onclick=()=>{conceal();$('pass').value='';showReader()};
-$('account').onclick=async()=>{
- prefs.close();stop();
- if($('account').dataset.logged==='1'){
-  try{await account('logout',{})}catch{return say('Cal connexió per tancar la sessió.')}
-  txt.value='';reset();
- }
- showLogin();
-};
-$('more').hidden=true;
-account('session').then(a=>a.logged?showReader(true,a.available):showLogin()).catch(()=>showReader());
