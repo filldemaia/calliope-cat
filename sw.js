@@ -1,8 +1,9 @@
-const cacheName='veu-shell-1.2.0';
-self.addEventListener('install',()=>self.skipWaiting());
-self.oninstall=e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(['./','index.html','app.js','manifest.webmanifest','192.png','512.png','icon.svg'])));
-self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('veu-shell-')&&k!==cacheName).map(k=>caches.delete(k)))));
+const name14='calliope-shell-1.4.0';
+self.oninstall=e=>e.waitUntil(caches.open(name14).then(c=>c.addAll(['./','index.html','app.js?v=14','manifest.webmanifest','192.png','512.png','icon.svg'])).then(()=>self.skipWaiting()));
+self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('calliope-shell-')||k.startsWith('veu-shell-'))&&k!==name14).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 self.onfetch=e=>{
- if(e.request.method==='GET' && new URL(e.request.url).origin===location.origin)
- e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)));
+ const r=e.request;
+ if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
+ if(r.mode==='navigate')e.respondWith(fetch(r).catch(()=>caches.match('./')));
+ else e.respondWith(caches.match(r).then(hit=>hit||fetch(r)));
 };
