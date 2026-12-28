@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id), txt=$('txt'), prefs=$('prefs'), synth=window.speechSynthesis;
-let offset=0;let state='idle', run=0, player=null, request, parts=[], index=0, clips=[], key='', localOnly=false, install, note='';
+let offset=0;let state='idle', run=0, player=null, request, parts=[], index=0, clips=[], localOnly=false, install, note='';
 const say=s=>$('status').textContent=s;
 function mode(next){
  state=next;
@@ -56,20 +56,18 @@ function next(id){
 async function read(id){
  if(id!==run)return;
  progress();
- if(!key||localOnly)return local(id);
+ if(localOnly)return local(id);
  if(!clips[index]){
   mode('loading');request=new AbortController();
   try{
-   const r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/WDbZGJe5xYJHI4UYxghP?output_format=mp3_44100_128',{
-    method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},
-    body:JSON.stringify({text:parts[index],model_id:'eleven_v4',language_code:'ca'}),
+   const r=await fetch('/api/neus',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({text:parts[index]}),
     cache:'no-store',redirect:'error',signal:request.signal});
    if(id!==run)return;
    if(!r.ok){
-    const err=await r.json().catch(()=>({}));if(id!==run)return;
-    const code=err.detail?.status||err.detail?.code||err.code;
-    localOnly=!['quota_exceeded','insufficient_credits','insufficient_quota','credit_limit_exceeded'].includes(code);
-    note=localOnly?'Neus no disponible · Veu del dispositiu':'Sense prou crèdits · Veu del dispositiu';
+    localOnly=r.status!==429;
+    note=r.status===429?'Sense prou crèdits · Veu del dispositiu':'Veu del dispositiu';
     return local(id);
    }
    const data=await r.blob();if(id!==run)return;
@@ -99,9 +97,7 @@ $('play').onclick=()=>{
  }
  if(!txt.value.trim()){txt.focus();return say('Enganxa o escriu un text.')}
  if(!parts.length)parts=split(txt.value);
- const size=parts.reduce((n,t,i)=>n+(clips[i]?0:t.length),0);
- if(key&&size&&!confirm('Envia fins a '+size+' caràcters a ElevenLabs? Consumeix crèdits i pot tenir un cost.'))return;
- localOnly=false;note='';read(++run);
+ localOnly=!paired;note='';read(++run);
 };
 $('stop').onclick=()=>stop();
 txt.oninput=reset;
@@ -112,13 +108,30 @@ $('paste').onclick=async()=>{
 };
 $('more').onclick=()=>prefs.showModal();
 $('done').onclick=()=>prefs.close();
-prefs.onclose=()=>{
- prefs.querySelector('details').open=false;
- if(key!==$('key').value.trim()){key=$('key').value.trim();reset()}
-};
 $('speed').oninput=e=>{$('rate').textContent=e.target.value.replace('.',',')+'×';if(player)player.playbackRate=+e.target.value};
 $('open').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];if(f&&(!txt.value||confirm('Substitueix el text actual?'))){txt.value=await f.text();prefs.close();reset()}e.target.value=''};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();install=e;$('install').hidden=false});
 $('install').onclick=async()=>{prefs.close();await install.prompt();$('install').hidden=true};
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+let paired=false;
+async function checkDevice(){
+ try{
+  const link=location.hash==='#vincula';
+  const response=await fetch('/api/device',{method:link?'POST':'GET',cache:'no-store',redirect:'error'});
+  const info=await response.json();
+  paired=info.enabled===true;
+  if(link){
+   if(!info.id)throw Error();
+   say(paired?'Neus Blanc activada':'Identificador del dispositiu · '+info.id);
+  }
+  if(paired){
+   const msg=document.createElement('small');
+   msg.textContent='En prémer Escolta, ElevenLabs rep el text i consumeix crèdits.';
+   $('status').after(msg);
+  }
+ }catch{if(location.hash==='#vincula')say('No s’ha pogut vincular el dispositiu.')}
+}
+checkDevice();
+window.addEventListener('hashchange',()=>location.reload());

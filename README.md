@@ -1,7 +1,9 @@
-# Cal·líope 1.4.0
+# Cal·líope 1.5.0
 
-Obre https://calliope-cat.pages.dev/ i toca Enganxa i Escolta. La lectura funciona sense clau si el navegador disposa de veu en català. La pausa reprèn des de l’última paraula indicada pel motor o des del principi del fragment si el motor no indica la posició.
+Obre https://calliope-cat.pages.dev/ i toca Enganxa i Escolta. Els tres punts permeten ajustar el ritme, obrir TXT i instal·lar el lector. Per defecte s’utilitza la veu catalana del dispositiu.
 
-Els tres punts donen accés al ritme, als TXT i a la configuració opcional de la Neus. La integració d’ElevenLabs requereix accés de pagament a la veu. Utilitza una clau restringida a síntesi amb límit de despesa. Només es manté a la pestanya actual. El text es tramet a ElevenLabs després de confirmar-ho. Quan la quota no arriba per a un fragment es llegeix amb el dispositiu i el següent torna a intentar la Neus. Els MP3 es poden descarregar quan tots els fragments són de la Neus.
+## Neus Blanc per a un dispositiu personal
 
-Per publicar a Cloudflare Pages, puja el ZIP de la versió. Per executar en local utilitza python3 -m http.server 8000 i obre http://localhost:8000.
+Publica els set fitxers del lector i _worker.js a l’arrel de Cloudflare Pages. Obre https://calliope-cat.pages.dev/#vincula al navegador on faràs servir el lector. Configura DEVICE_ID amb l’identificador mostrat i ELEVENLABS_API_KEY com a secret de producció restringit a síntesi amb límit de crèdits. Torna a desplegar i recarrega el lector. No publiquis cap clau al repositori. Si esborres les galetes hauràs de tornar a vincular el dispositiu.
+
+En prémer Escolta al dispositiu autoritzat, Cloudflare transmet el text per fragments a ElevenLabs. Cal accés a la veu i crèdits disponibles. Si s’esgoten, el dispositiu llegeix el fragment i torna a provar la Neus al següent. Es pot descarregar l’MP3 si la Neus ha llegit tot el text.
